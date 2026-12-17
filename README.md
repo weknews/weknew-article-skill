@@ -130,6 +130,8 @@ claude plugin update weknew-article@weknew-article-skill
 방금 그 문제가 다시 생기지 않게 weknew-article 스킬을 고치고, 저장소에 PR을 올려 줘.
 ```
 
+저장소를 내려받아 직접 작업한다면 [`CLAUDE.md`](CLAUDE.md)에 지금 상태와 작업 순서, 올리기 전 확인 방법이 있습니다.
+
 직접 고치기 어렵다면 [Issues](https://github.com/weknews/weknew-article-skill/issues)에 남겨 주세요. 결과물 캡처를 함께 올려 주시면 큰 도움이 됩니다.
 
 ## 감사의 말
