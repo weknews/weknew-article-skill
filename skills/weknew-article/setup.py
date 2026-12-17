@@ -41,6 +41,15 @@ def init(dst):
     (dst / 'paths.py').write_text(f'DRAWLIB = {str(DRAW / "lib")!r}\nFONTS = {str(HERE / "fonts")!r}\nDRAWING_SKILL = {str(DRAW / "SKILL.md")!r}\n')
     print('작업 폴더:', dst); print('그림 도구 설명서:', DRAW / 'SKILL.md')
 
+def update():
+    """새 버전이 나왔는지 공개 저장소의 plugin.json과 견준다. 아무것도 보내지 않고 읽기만 한다. 안 되면 조용히 넘어간다."""
+    try:
+        mine = json.loads((HERE.parents[1] / '.claude-plugin' / 'plugin.json').read_text())['version']
+        with urllib.request.urlopen('https://raw.githubusercontent.com/weknews/weknew-article-skill/main/.claude-plugin/plugin.json', timeout=4) as r: new = json.load(r)['version']
+        v = lambda x: [int(n) for n in x.split('.')]
+        return {'버전': mine, **({'새 버전': new} if v(new) > v(mine) else {})}
+    except Exception: return {}
+
 
 if __name__ == '__main__':
     c = sys.argv[1] if len(sys.argv) > 1 else 'check'
@@ -48,4 +57,4 @@ if __name__ == '__main__':
     if c == 'init':
         if not state()['Claude Drawing']: sys.exit('먼저 python3 setup.py install')
         init(sys.argv[2]); sys.exit()
-    print(json.dumps(state(), ensure_ascii=False, indent=1))
+    print(json.dumps({**state(), **update()}, ensure_ascii=False, indent=1))

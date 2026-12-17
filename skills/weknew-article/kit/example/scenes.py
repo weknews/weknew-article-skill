@@ -16,7 +16,7 @@ from draw import Book, Frame, put, moved, canvas, finish, merge
 
 # ============================================================ 1. 맨 위: 세면대 앞에서 거품 내기
 HW, HH, HN = 1920, 1600, 120                 # 두 배 캔버스, 4초 되풀이
-HAND_S, CX, CY = D.HAND_K * 3.7, 960, 960
+HAND_S, CX, CY = D.HAND_K * 3.7, 960, 800
 NECK = (CX, 690)
 
 
@@ -27,15 +27,18 @@ def hero_setup():
     Ft = Frame(CX, NECK[1], 3.05); D.torso(b, Ft)
     D.head(b, Frame(CX, 422, 3.7))
     D.proportions('hero', 3.7, HAND_S, 3.05)
-    # 손: 손바닥을 맞대고 비빈다(자세 1과 같은 손). 팔은 팔꿈치로 벌어진다.
+    # 손: 손바닥을 맞대고 비빈다(자세 1과 같은 손). 팔은 어깨 -> 팔꿈치(옆으로 벌어져 조금 아래) -> 손목 사슬
     s = HAND_S
     Fu = Frame(CX + 27 * s, CY + 80 * s, s, -7); Fo = Frame(CX - 27 * s, CY + 86 * s, s, 7, flip=True)
-    elbows = {'u': (CX + 330, 1600), 'o': (CX - 330, 1600)}            # 팔꿈치는 세면대 뒤에 가린다
-    for k, F, seed in (('u', Fu, 100), ('o', Fo, 150)):
-        d = F.inv([elbows[k]])[0] - np.array([0, 6]); L = float(np.linalg.norm(d))
-        D.forearm(b, F, (0, 6), d, 44, 56, length=L, cuff_at=L - 50, seed=seed, name='arm_' + k, upper=False)
+    joints = {}
+    for k, F, side, seed in (('u', Fu, 1, 100), ('o', Fo, -1, 150)):
+        _, S_, E_, W_ = D.arm(b, Ft, side, F([(0, 4)])[0], (side, .4), seed=seed, name='arm_' + k)
+        joints[k] = (side, S_, E_, W_)
     D.hand(b, Fu, 'palm', spread=.4, thumb=26, seed=105, name='hand_u')
     D.hand(b, Fo, 'back', spread=.4, thumb=26, seed=155, name='hand_o')
+    for k in 'uo':                                                           # 비비는 동안(손목만 움직인다) 팔이 이어지고 길이가 그대로인지
+        side, S_, E_, W_ = joints[k]
+        D.connected('hero ' + k, Ft, [(side, S_, D.elbow_for(S_, W_ + (0, rub(i / HN, k)), D.ARM_L * Ft.s, (side, .4)), W_ + (0, rub(i / HN, k))) for i in range(0, HN, 5)])
     b.done('foam', D.foam(b.p, Fo([(-34, -40), (36, -30), (-40, -86), (40, -70), (0, -20), (-20, 10), (30, 10)]), (15, 32), 18, 190))
     D.basin(b, 330, 1590, 1290, 1470, (960, 1385, 400, 62))
     spout = D.faucet(b, 470, 1330, 1.3)
@@ -44,22 +47,29 @@ def hero_setup():
     for ph in range(3): D.water(b, spout, 1392, ph, 1.1, name=f'water{ph}')
     for k, r in enumerate([16, 24, 12, 28, 18, 22]):                 # 떠오르는 거품 알
         D.bubble(b.p, 200, 200, r * 1.3, seed=300 + k); b.done(f'fly{k}', b.p.ellipse(200, 200, r * 1.3, r * 1.3))
-    return b.L, elbows
+    return b.L, joints, Ft.s
+
+
+def rub(t, k):
+    """비비는 손의 세로 움직임(px): 4초에 두 번, 위 손(o)이 크게, 아래 손(u)은 반대로 작게"""
+    return 9 * HAND_S * np.sin(D.TAU * t * 2) * {'u': -.45, 'o': 1.}[k]
 
 
 def hero_canvas(i, d):
     """맨 위 그림 i번째 장을 종이결 입히기 전 캔버스로(카드와 숏폼이 다른 판형에 얹어 쓴다)"""
-    L, elbows = d; t = i / HN; s = HAND_S
+    L, joints, fs = d; t = i / HN
     C = canvas(HW, HH)
     for k in ('tiles', 'towel', 'body'): put(C, L[k])
     hd = 1.6 * np.sin(D.TAU * t + .6)
     blink = i % HN in (40, 41, 42, 43, 96, 97, 98)
     for k in ('face', 'blush', 'shut' if blink else 'eyes', 'mouth', 'hair'): put(C, moved(L[k], hd, NECK))
-    up = 9 * s * np.sin(D.TAU * t * 2)                                     # 4초에 두 번 비빈다
-    amp = {'u': -.45, 'o': 1.}
-    for k in ('arm_u', 'arm_o', 'hand_u', 'hand_o'):
-        put(C, moved(L[k], 0, (0, 0), 0, up * amp[k[-1]] * (.8 if k[0] == 'a' else 1)))
-    put(C, moved(L['foam'], 0, (0, 0), 0, up * .3))
+    ang = lambda v: np.degrees(np.arctan2(v[1], v[0]))
+    for k in 'uo':                                                        # 손목을 옮기면 팔꿈치가 따라오고 마디는 그대로 돈다
+        side, S_, E0, W0 = joints[k]; W = W0 + (0, rub(t, k)); E = D.elbow_for(S_, W, D.ARM_L * fs, (side, .4))
+        put(C, moved(L[f'arm_{k}_fore'], ang(W - E) - ang(W0 - E0), E0, *(E - E0)))
+        put(C, moved(L[f'arm_{k}_up'], ang(E - S_) - ang(E0 - S_), S_))
+    for k in 'uo': put(C, moved(L['hand_' + k], 0, (0, 0), 0, rub(t, k)))
+    put(C, moved(L['foam'], 0, (0, 0), 0, rub(t, 'o') * .3))
     for k in ('basin', f'water{(i // 3) % 3}', 'faucet', 'pump', 'plant'): put(C, L[k])
     for k in range(6):                                                    # 손에서 거품 알이 옆으로 떠올랐다 사라진다
         ph = (t + k / 6) % 1; side = -1 if k % 2 else 1
@@ -144,9 +154,9 @@ def pic_face(b, cx, cy, s, seed=2200, pre=''):
     Ft = Frame(cx, cy + 72 * s, s * .82); D.torso(b, Ft, pre=pre + 'fc_')
     D.head(b, Frame(cx, cy, s), look=(-3.5, -2.5), pre=pre + 'fc_', mouth='small')
     F = Frame(cx + 40 * s, cy + 98 * s, s * D.HAND_K, -9, flip=True); D.proportions('daily 얼굴', s, s * D.HAND_K, .82 * s)
-    D.forearm(b, F, (0, 6), (.2, 1), 44, 54, length=420, cuff_at=330, seed=seed, name=pre + 'fc_arm', upper=False)
-    D.hand(b, F, 'back', spread=.25, thumb=62, seed=seed + 5, name=pre + 'fc_hand')
-    return [pre + 'fc_' + k for k in ('body', 'face', 'blush', 'eyes', 'mouth', 'hair', 'arm', 'hand')]
+    rest = D.hang(b, Ft, -1, seed=seed + 30, name=pre + 'fc_arm0')
+    lift, _ = D.hand_on_arm(b, Ft, 1, F, (1, 1), 'back', seed, pre + 'fc', fore_front=True, spread=.25, thumb=62)
+    return [pre + 'fc_body'] + rest + [pre + 'fc_' + k for k in ('face', 'blush', 'eyes', 'mouth', 'hair')] + lift
 
 
 # ============================================================ 4. 물로만 헹군 손과 비누로 문지른 손
@@ -195,7 +205,8 @@ def pic_home(b, cx, cy, s, seed=2400, pre=''):
     p.blush(*f([(212, 30)])[0], 6 * s, 'gold', .9, seed=seed + 3)
     p.inks([f([(-150, 260), (-150, -210), (150, -210), (150, 260)])], D.LW * 1.2, 'wood', seed=seed + 4)
     b.done(pre + 'home_bg', p.poly(leaf))
-    names = [pre + 'home_bg'] + D.man(b, cx, cy - 30 * s, s * .95, pre=pre + 'home_', mouth='smile')
+    mn, Ft = D.man(b, cx, cy - 30 * s, s * .95, pre=pre + 'home_', mouth='smile')
+    names = [pre + 'home_bg'] + mn[:1] + D.hang(b, Ft, -1, seed=seed + 40, name=pre + 'home_arm0') + mn[1:]
     st = f([(-58, 34), (-34, 120), (-44, 200)]); p.ink(st, 9 * s / 2, 'wood', taper=(2, 2), seed=seed + 5)     # 장바구니 끈과 가방
     bag = f([(-96, 160), (-10, 160), (0, 260), (-106, 260)])
     p.tint(p.poly(bag), 'cream', 80, .9, .5, .5, .9, seed=seed + 6)
@@ -204,9 +215,8 @@ def pic_home(b, cx, cy, s, seed=2400, pre=''):
     p.blush(*f([(-30, 150)])[0], 5 * s, 'leaf', .9, seed=seed + 9); p.leaf(f([(-40, 160)])[0], f([(-20, 120)])[0], 18 * s, fill='leaf', line='forest', veins=2, lw=2, seed=seed + 10)
     b.done(pre + 'home_bag', p.poly(bag)); names.append(pre + 'home_bag')
     F = Frame(cx + 104 * s, cy + 22 * s, s * .95 * D.HAND_K, 12, flip=True); D.proportions('when1 돌아옴', .95 * s, .95 * s * D.HAND_K, .95 * .82 * s, toward=True)
-    D.forearm(b, F, (0, 6), (-.1, 1), 44, 54, length=240, cuff_at=195, seed=seed + 20, name=pre + 'home_arm', upper=False)
-    D.hand(b, F, 'palm', spread=1.0, thumb=40, seed=seed + 25, name=pre + 'home_hand')
-    return names + [pre + 'home_arm', pre + 'home_hand']
+    wave, _ = D.hand_on_arm(b, Ft, 1, F, (1, 1), 'palm', seed + 20, pre + 'home', spread=1.0, thumb=40)
+    return names + wave
 
 
 def pic_toilet(b, cx, cy, s, seed=2500, pre=''):
@@ -267,15 +277,15 @@ def pic_meal(b, cx, cy, s, seed=2600, pre=''):
 def pic_sneeze(b, cx, cy, s, seed=2700, pre=''):
     """기침이나 재채기를 한 뒤: 눈을 질끈 감고 손에 쥔 휴지에 재채기한다. 옆에는 휴지 상자."""
     p = b.p; f = lambda P: np.array(P, np.float32) * s + (cx, cy)
-    names = D.man(b, cx, cy, s, pre=pre + 'sn_', eyes='squeeze', mouth='none')
+    mn, Ft = D.man(b, cx, cy, s, pre=pre + 'sn_', eyes='squeeze', mouth='none')
+    names = mn[:1] + D.hang(b, Ft, -1, seed=seed + 50, name=pre + 'sn_arm0') + mn[1:]
     F = Frame(cx + 30 * s, cy + 98 * s, s * D.HAND_K, -28, flip=True); D.proportions('when4 재채기', s, s * D.HAND_K, .82 * s)
-    D.forearm(b, F, (0, 6), (.5, 1), 44, 54, length=260, cuff_at=205, seed=seed, name=pre + 'sn_arm', upper=False)
     tis = f([(-22, 18), (-12, 10), (-2, 14), (8, 6), (20, 12), (34, 10), (44, 26), (38, 40), (46, 54), (28, 62), (14, 56), (0, 64), (-14, 56), (-24, 40)])
     Mt = p.poly(tis); p.tint(Mt, 'white', 0, 1, 0, 0, 1, seed=seed + 10)
     p.contour(tis, pieces=2, width=D.LW * .9, smooth=False, seed=seed + 12)
     p.inks([f([(-10, 24), (-4, 44)]), f([(12, 20), (18, 40)]), f([(26, 30), (30, 44)])], D.LW * .5, 'stone', alpha=.6, seed=seed + 13)
     b.done(pre + 'sn_tissue', Mt)
-    D.hand(b, F, 'back', spread=.15, thumb=14, curl=dict(pinky=.55, ring=.5, middle=.45, index=.4), seed=seed + 5, name=pre + 'sn_hand')
+    lift, _ = D.hand_on_arm(b, Ft, 1, F, (1, 1), 'back', seed, pre + 'sn', fore_front=True, spread=.15, thumb=14, curl=dict(pinky=.55, ring=.5, middle=.45, index=.4))
     for k, a in enumerate((-.7, -.25, .2)):                                                # 재채기 기운: 짧은 선 셋
         u = np.array([np.cos(a), np.sin(a)]); c = f([(46, 34)])[0]
         p.ink([c + u * 10 * s, c + u * 26 * s], D.LW, 'coral', taper=(3, 3), seed=seed + 20 + k)
@@ -286,7 +296,7 @@ def pic_sneeze(b, cx, cy, s, seed=2700, pre=''):
     p.tint(p.poly(pop, smooth=True), 'white', 0, 1, 0, 0, 1, seed=seed + 32)
     p.contour(box, pieces=2, width=D.LW, smooth=False, seed=seed + 33); p.ink(pop, D.LW * .9, seed=seed + 34)
     b.done(pre + 'sn_box', np.maximum(p.poly(box), p.poly(pop, smooth=True)))
-    return names + [pre + 'sn_arm', pre + 'sn_tissue', pre + 'sn_hand', pre + 'sn_puff', pre + 'sn_box']
+    return names + lift[:-1] + [pre + 'sn_tissue', lift[-1], pre + 'sn_puff', pre + 'sn_box']
 
 
 # ============================================================ 6. 물기 닦기, 손 소독제, 다 씻은 손
@@ -345,16 +355,15 @@ def pic_sanitizer(b, cx, cy, s, seed=2900, pre='', drop=None):
 def pic_done(b, cx, cy, s, seed=3000, pre=''):
     """다 씻었다: 깨끗한 두 손바닥을 얼굴 옆으로 들어 보이며 웃는다"""
     p = b.p
-    names = D.man(b, cx, cy, s, pre=pre + 'dn_', eyes='open', mouth='smile'); D.proportions('done 다 씻은 손', s, s * D.HAND_K, .82 * s, toward=True)
+    names, Ft = D.man(b, cx, cy, s, pre=pre + 'dn_', eyes='open', mouth='smile'); D.proportions('done 다 씻은 손', s, s * D.HAND_K, .82 * s, toward=True)
     for k, sx in enumerate((-1, 1)):
-        F = Frame(cx + sx * 96 * s, cy + 70 * s, s * D.HAND_K, sx * 10, flip=sx > 0)
-        D.forearm(b, F, (0, 6), (sx * .12, 1), 44, 54, length=250, cuff_at=205, seed=seed + 10 * k, name=f'{pre}dn_arm{k}', upper=False)
-        D.hand(b, F, 'palm', spread=1.1, thumb=42, seed=seed + 5 + 10 * k, name=f'{pre}dn_hand{k}')
+        F = Frame(cx + sx * 98 * s, cy + 78 * s, s * D.HAND_K, sx * 8, flip=sx > 0)
+        names += D.hand_on_arm(b, Ft, sx, F, (sx, 1), 'palm', seed + 10 * k, f'{pre}dn{k}', spread=1.1, thumb=42)[0]
     rg = np.random.default_rng(seed)
     for j, (x, y) in enumerate([(-150, -40), (-120, -120), (150, -60), (126, -130), (-60, -110), (70, -112)]):
         p.squiggle(cx + x * s, cy + y * s, rg.uniform(11, 15) * s, 'gold', 'sparkle', width=2.4, alpha=.95, seed=seed + 40 + j)
     b.done(pre + 'dn_spark')
-    return names + [f'{pre}dn_arm{k}' for k in (0, 1)] + [f'{pre}dn_hand{k}' for k in (0, 1)] + [pre + 'dn_spark']
+    return names + [pre + 'dn_spark']
 
 
 def disc(fn, r, s, ox=0, oy=0, bg='#f6ead8', seed=0):
@@ -397,7 +406,7 @@ def art(W, H, fn, *a, seed=1, **k):
 def still(name, W, H, fn, *a, show=True, **k):
     """그림 함수 하나를 W×H(두 배 캔버스)에 그려 img/name.webp로"""
     im = finish(art(W, H, fn, *a, seed=len(name), **k)); E.save(name, im)
-    if show: __import__('PIL.Image').Image.fromarray(im).save(f'drafts/{name}.png')
+    if show: __import__('os').makedirs('drafts', exist_ok=True); __import__('PIL.Image').Image.fromarray(im).save(f'drafts/{name}.png')
     return im
 
 

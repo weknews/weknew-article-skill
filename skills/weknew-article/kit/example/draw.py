@@ -430,6 +430,86 @@ def head(b, F, seed=900, pre='', look=(0, 0), mouth='smile', hair=True, eyes='op
         b.done(pre + 'hair', Mh)
 
 
+# ── 팔: 관절 사슬 어깨 -> 팔꿈치 -> 손목. 자세는 손목(과 팔꿈치가 나갈 쪽)만 정하고 마디는 따라온다 ──
+TORSO = [(-22, -4), (-58, 4), (-76, 18), (-78, 70), (-74, 150), (-70, 230), (70, 230), (74, 150), (78, 70), (76, 18), (58, 4), (22, -4)]   # 몸통 윤곽(torso 단위, 팔 없음)
+ARM_L = 110                   # 위팔과 아래팔 길이(torso 단위). 같은 사람은 어디서나 이 길이
+SHOULDER = (64, 24)           # 어깨 관절(torso 단위, side=±1로 좌우). 소매가 여기서 나온다
+
+
+def shoulder(Ft, side): return Ft([(side * SHOULDER[0], SHOULDER[1])])[0]
+
+
+def elbow_for(S, W, L, out):
+    """어깨 S와 손목 W를 길이 L인 두 마디로 잇는 팔꿈치. out: 팔꿈치가 굽어 나갈 쪽(대략의 방향)"""
+    S, W = np.asarray(S, np.float32), np.asarray(W, np.float32)
+    d = W - S; D = float(np.linalg.norm(d)); assert D < 2 * L, '손목이 어깨에서 팔 길이보다 멀다'
+    n = np.array([-d[1], d[0]], np.float32) / D
+    if n @ np.asarray(out, np.float32) < 0: n = -n
+    return S + d / 2 + n * np.sqrt(L * L - D * D / 4)
+
+
+def arm(b, Ft, side, W, out, seed=0, name='arm', fore_front=False):
+    """어깨(소매가 나오는 곳) -> 팔꿈치 -> 손목. 위팔은 겨자색 소매와 팔꿈치에 걷어 올린 단, 아래팔은 맨살(손목 쪽은 손이 덮는다).
+    레이어 name_up, name_fore를 남기고 (쌓을 순서, 어깨, 팔꿈치, 손목)을 돌려준다. fore_front: 접은 팔처럼 아래팔이 위팔 앞에 올 때"""
+    from core import spline
+    p = b.p; L = ARM_L * Ft.s; S = shoulder(Ft, side); W = np.asarray(W, np.float32); E = elbow_for(S, W, L, out)
+    def seg(A, B, wa, wb, back=0.):
+        u = (B - A) / np.linalg.norm(B - A); n = np.array([-u[1], u[0]], np.float32); A = A - u * back
+        return u, n, [A + n * wa / 2, B + n * wb / 2], [A - n * wa / 2, B - n * wb / 2]
+    uf, nf, l1, l2 = seg(E, W, 34 * Ft.s, 29 * Ft.s, back=10 * Ft.s)                   # 아래팔
+    Mf = p.poly(np.array(l1 + l2[::-1]), smooth=False)
+    p.tint(Mf, SKIN, 60, .78, .45, .5, .88, overrun=1.0, seed=seed)
+    p.inks([np.array(l1), np.array(l2)], LW, seed=seed + 1)
+    b.done(name + '_fore', Mf)
+    wu = 38 * Ft.s; uu, nu, r1, r2 = seg(S, E, wu, wu * .82)                            # 위팔 소매: 어깨에서 팔꿈치 쪽으로 조금 좁아진다
+    cap = [S + (nu * np.cos(a) - uu * np.sin(a)) * wu / 2 for a in np.linspace(0, np.pi, 14)]
+    Mu = p.poly(np.array(r1[::-1] + cap + r2), smooth=True)
+    cw = wu * 1.05; roll = [E + nu * cw / 2 - uu * 4 * Ft.s, E + nu * cw / 2 + uu * 14 * Ft.s, E - nu * cw / 2 + uu * 14 * Ft.s, E - nu * cw / 2 - uu * 4 * Ft.s]
+    Mr = p.poly(np.array(roll), smooth=True)
+    p.tint(np.maximum(Mu, Mr), 'mustard', 80, .88, .6, .55, .92, hatch=.3, spacing=Ft.w(2.4), overrun=1.5, seed=seed + 2)
+    rim = spline(np.array([r1[1], r1[0]] + cap + [r2[0], r2[1]]), 10)                  # 소매 윤곽. 어깨 근처 몸통 안쪽은 지워 몸통과 한 옷으로 잇는다(솔기 없음)
+    Mt = p.poly(Ft(TORSO)); h_, w_ = Mt.shape
+    xi, yi = np.clip(rim[:, 0].astype(int), 0, w_ - 1), np.clip(rim[:, 1].astype(int), 0, h_ - 1)
+    keep = ~((Mt[yi, xi] > .5) & (np.linalg.norm(rim - S, axis=1) < wu * 1.3))
+    runs = np.split(rim, np.flatnonzero(np.diff(keep.astype(int))) + 1); flags = np.split(keep, np.flatnonzero(np.diff(keep.astype(int))) + 1)
+    p.inks([r for r, f in zip(runs, flags) if f[0] and len(r) > 2], LW, seed=seed + 3, smooth=False)
+    p.contour(np.array(roll), pieces=1, width=LW, seed=seed + 4)
+    b.done(name + '_up', np.maximum(Mu, Mr))
+    order = [name + '_up', name + '_fore'] if fore_front else [name + '_fore', name + '_up']
+    return order, S, E, W
+
+
+def connected(name, Ft, joints, hand_F=None):
+    """팔이 몸에 이어졌는지 잰다: 위팔이 소매(어깨 관절)에서 나오고, 마디가 관절을 함께 쓰고,
+    위팔과 아래팔 길이가 0.8~1.25배 안이고, 움직이는 동안 길이가 그대로인지. joints: [(side, S, E, W), …] (여러 장이면 장마다)"""
+    lu0 = lf0 = None
+    for side, S, E, W in joints:
+        assert np.allclose(S, shoulder(Ft, side), atol=1), f'{name}: 위팔이 소매 끝에서 나오지 않는다'
+        lu, lf = float(np.linalg.norm(E - S)), float(np.linalg.norm(W - E))
+        assert .8 <= lu / lf <= 1.25, f'{name}: 위팔/아래팔 {lu / lf:.2f}'
+        if lu0 is not None: assert abs(lu - lu0) < 1 and abs(lf - lf0) < 1, f'{name}: 움직이는 동안 팔 길이가 바뀐다'
+        lu0, lf0 = lu, lf
+        if hand_F is not None: assert np.linalg.norm(hand_F([(0, 4)])[0] - W) < 2, f'{name}: 손목이 손과 떨어졌다'
+    print(f'팔 {name}: 어깨-팔꿈치-손목 이어짐, 위팔/아래팔 {lu0 / lf0:.2f}, 길이 {lu0:.0f}px 고정 ({len(joints)}번 잼)')
+
+
+def hand_on_arm(b, Ft, side, F, out, view, seed, name, fore_front=False, **k):
+    """손 Frame F의 손목에 팔 사슬을 붙여 함께 그린다. (쌓을 순서, 관절)을 돌려준다"""
+    W = F([(0, 4)])[0]
+    order, S, E, W = arm(b, Ft, side, W, out, seed=seed, name=name + '_arm', fore_front=fore_front)
+    hand(b, F, view, seed=seed + 5, name=name + '_hand', **k)
+    connected(name, Ft, [(side, S, E, W)], F)
+    return order + [name + '_hand'], (side, S, E, W)
+
+
+def hang(b, Ft, side, seed=0, name='arm'):
+    """내린 팔(손목은 화면 아래로 나간다)"""
+    S = shoulder(Ft, side); W = S + np.array([side * 18, 2 * ARM_L * .97], np.float32) * Ft.s
+    order, S, E, W = arm(b, Ft, side, W, (side, 0), seed=seed, name=name)
+    connected(name, Ft, [(side, S, E, W)])
+    return order
+
+
 HAND_K = .45          # 손 크기 = 머리 크기 × HAND_K. 같은 사람은 모든 그림, 모든 형태에서 이 비율을 쓴다.
 
 
@@ -447,22 +527,21 @@ def proportions(name, head_s, hand_s, torso_s, toward=False):
 
 def man(b, cx, cy, s, pre='', **face):
     """주인공 상반신: 머리 가운데 (cx, cy), 머리 크기 s. 목 밑이 (cx, cy + 72*s). 레이어 이름 목록을 돌려준다(뒤에서 앞으로)."""
-    torso(b, Frame(cx, cy + 72 * s, s * .82), pre=pre)
+    Ft = Frame(cx, cy + 72 * s, s * .82); torso(b, Ft, pre=pre)
     head(b, Frame(cx, cy, s), pre=pre, **face)
-    return [pre + k for k in ('body', 'face', 'blush', 'eyes', 'mouth', 'hair')]
+    return [pre + k for k in ('body', 'face', 'blush', 'eyes', 'mouth', 'hair')], Ft
 
 
 def torso(b, F, seed=950, pre=''):
-    """겨자색 스웨터 상체(정면). F 국소: 목 밑 가운데가 (0,0), 어깨 너비 ±78, 허리 +200.
-    위팔은 팔꿈치(±92, 150)까지. 레이어: body"""
+    """겨자색 스웨터 몸통(정면, 팔 없음). F 국소: 목 밑 가운데가 (0,0), 어깨 너비 ±78, 허리 +230.
+    팔은 arm()으로 어깨 관절 SHOULDER에서 붙인다. 레이어: body"""
     p = b.p
-    body = [(-22, -4), (-58, 4), (-80, 22), (-90, 70), (-96, 150), (-74, 156), (-70, 230), (70, 230), (74, 156), (96, 150), (90, 70), (80, 22), (58, 4), (22, -4)]
+    body = TORSO
     M = p.poly(F(body), smooth=True)
     p.tint(M, 'mustard', F.deg + 80, .88, .6, .55, .92, hatch=.3, spacing=F.w(2.4), overrun=1.5, seed=seed)
-    p.tint(M * p.soften(p.poly(F([(-70, 60), (-60, 230), (-74, 230), (-90, 60)])), F.w(5)), 'ochre', 80, .5, .6, .5, .8, seed=seed + 1)
-    p.tint(M * p.soften(p.poly(F([(70, 60), (60, 230), (74, 230), (90, 60)])), F.w(5)), 'ochre', 80, .5, .6, .5, .8, seed=seed + 2)
+    p.tint(M * p.soften(p.poly(F([(-62, 40), (-56, 230), (-74, 230), (-80, 40)])), F.w(5)), 'ochre', 80, .5, .6, .5, .8, seed=seed + 1)
+    p.tint(M * p.soften(p.poly(F([(62, 40), (56, 230), (74, 230), (80, 40)])), F.w(5)), 'ochre', 80, .5, .6, .5, .8, seed=seed + 2)
     p.contour(F(body), pieces=3, width=LW, seed=seed + 3)
-    p.inks([F([(-70, 60), (-72, 156)]), F([(70, 60), (72, 156)])], LW * .8, alpha=.8, seed=seed + 4)    # 팔과 몸의 경계
     neck = [(-22, -4), (-12, 10), (0, 14), (12, 10), (22, -4), (16, -6), (0, 4), (-16, -6)]           # 흰 티셔츠 목둘레
     Mt = p.poly(F(neck), smooth=True); p.tint(Mt, 'white', 0, 1, 0, 0, 1, seed=seed + 5)
     p.contour(F([(-24, -4), (-12, 12), (0, 16), (12, 12), (24, -4)]), pieces=1, closed=False, width=LW * .8, seed=seed + 6)

@@ -63,7 +63,7 @@
   .ring { position: relative; width: 230px; height: 230px; margin: 0 auto; }
   .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
   .ring circle { fill: none; stroke-width: 9; }
-  .ring .track { stroke: #fff; } .ring .fill { stroke: var(--teal); stroke-linecap: butt; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .ring .track { stroke: #fff; } .ring .fill { stroke: var(--teal); stroke-linecap: butt; opacity: 0; stroke-dasharray: 1; stroke-dashoffset: 1; }
   .ring img { position: absolute; left: 21px; top: 21px; width: 188px; height: 188px; border-radius: 50%; object-fit: cover; opacity: 0; transition: opacity .3s; }
   .ring img.on { opacity: 1; }
   .now { min-height: 20px; margin-top: 14px; font-size: 15px; font-weight: 600; line-height: 20px; color: var(--teal); }
@@ -176,7 +176,7 @@
   }
   go.addEventListener('click', function () {
     if (timer) return;
-    t0 = Date.now(); go.textContent = '30초 세기'; now.textContent = ''; tick(); timer = setInterval(tick, 100);
+    fill.style.opacity = 1; t0 = Date.now(); go.textContent = '30초 세기'; now.textContent = ''; tick(); timer = setInterval(tick, 100);
   });
 })();
 </script>
