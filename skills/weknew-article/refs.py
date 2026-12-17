@@ -2,6 +2,7 @@
   python3 refs.py search "mindfulness wellbeing" [--any]   근거 수준 높은 순(메타분석·체계적 문헌고찰·무작위 대조시험)으로 찾는다. --any면 종류를 가리지 않는다
   python3 refs.py abstract 12345678 [...]                  초록을 읽는다. 원고의 숫자와 주장은 여기서 읽은 것만 쓴다
   python3 refs.py fulltext 12345678 [낱말]                 공개된 본문(PMC)이 있으면 가져온다. 낱말을 주면 그 낱말이 든 문단만 낸다. 초록에 숫자가 없을 때 쓴다
+  python3 refs.py link <주소 또는 DOI> [...]                 기관 자료의 주소가 열리는지 보고 그 쪽의 제목을 낸다. DOI는 Crossref에서 서지를 확인한다. 못 연 것은 사람이 확인해야 한다
   python3 refs.py cite 12345678 [...]                      확인된 서지 한 줄과 주소를 낸다. 없는 번호면 멈춘다
 검색어는 영어로 쓴다. 핵심 구절은 따옴표로 묶고, 제목에 있어야 하는 말은 [ti]를 붙이면 잡음이 크게 준다(예: '"resting heart rate"[ti] AND exercise').
 사용자나 회사에 관한 정보는 넣지 않는다(논문 저자 이름은 괜찮다)."""
@@ -45,6 +46,21 @@ if __name__ == '__main__':
         ps = [re.sub(r'\s+', ' ', ''.join(e.itertext())).strip() for e in ET.fromstring(get('efetch.fcgi', db='pmc', id=pmc, retmode='xml')).iter() if e.tag in ('p', 'title', 'td')]
         ps = [x for x in ps if x and (len(a) < 2 or a[1].lower() in x.lower())]
         print(f'PMC{pmc} |', len(ps), '문단' + (f" ('{a[1]}'이 든 것)" if len(a) > 1 else '')); print('\n\n'.join(ps) or '그 낱말이 든 문단이 없다.')
+    elif c == 'link':
+        UA = {'User-Agent': 'Mozilla/5.0 (article-skill reference check)'}; bad = 0
+        for u in a:
+            doi = re.search(r'10\.\d{4,9}/\S+', u)
+            try:
+                if doi:
+                    with urllib.request.urlopen(urllib.request.Request('https://api.crossref.org/works/' + urllib.parse.quote(doi[0]), headers=UA), timeout=20) as r: m = json.load(r)['message']
+                    y = (m.get('issued', {}).get('date-parts') or [[None]])[0][0]
+                    print(f"확인됨  {doi[0]}\n    {(m.get('author') or [{}])[0].get('family', '저자 미상')} et al. {(m.get('title') or [''])[0]}. {(m.get('container-title') or [''])[0]}. {y}\n    https://doi.org/{doi[0]}")
+                else:
+                    with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=20) as r: body = r.read(200000).decode('utf-8', 'ignore'); end = r.geturl()
+                    t = re.search(r'<title[^>]*>(.*?)</title>', body, re.S | re.I)
+                    print(f"열림  {u}\n    쪽 제목: {re.sub(r'\s+', ' ', t[1]).strip() if t else '(제목 없음. PDF 같은 파일일 수 있다)'}" + (f'\n    옮겨 간 주소: {end}' if end.rstrip('/') != u.rstrip('/') else ''))
+            except Exception as e: bad += 1; print(f'못 열었다  {u}\n    {e}\n    주소가 틀렸거나 자동 접속을 막는 곳이다. 사람이 브라우저로 열어 확인하기 전에는 확인된 출처로 적지 않는다.')
+        sys.exit(1 if bad else 0)
     elif c == 'cite':
         for x in summary(a): print(f"{line(x)}\n    https://pubmed.ncbi.nlm.nih.gov/{x['pmid']}/")
     else: print(__doc__)

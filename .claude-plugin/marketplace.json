@@ -11,7 +11,7 @@
       "name": "weknew-article",
       "source": "./",
       "description": "건강 글 원고를 코드로 그린 그림과 함께 아티클, 카드뉴스, 숏폼으로 만드는 스킬",
-      "version": "0.7.0"
+      "version": "0.7.1"
     }
   ]
 }

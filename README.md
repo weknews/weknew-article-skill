@@ -57,7 +57,25 @@ weknews/weknew-article-skill 스킬을 설치해 줘. 명령을 실행하기 전
 
 설치한 뒤 세션을 새로 열어야 스킬이 나타납니다.
 
-**업데이트**: 스킬을 실행할 때마다 새 버전이 있는지 확인하고, 있으면 업데이트할지 묻습니다. 확인할 때는 이 저장소의 버전 파일을 읽기만 하며 아무것도 전송하지 않습니다.
+## 업데이트
+
+0.7.0부터는 스킬을 실행할 때마다 새 버전이 있는지 확인하고, 있으면 업데이트할지 묻습니다. 확인할 때는 이 저장소의 버전 파일을 읽기만 하며 아무것도 전송하지 않습니다.
+
+**0.7.0보다 먼저 설치했다면 한 번은 직접 업데이트해야 합니다.** Claude에게 이렇게 요청하세요.
+
+```text
+weknew-article 스킬을 최신 버전으로 업데이트해 줘.
+`claude plugin marketplace update weknew-article-skill` 다음에 `claude plugin update weknew-article@weknew-article-skill` 을 실행하면 돼.
+```
+
+명령어로 직접 하려면 터미널에서 아래 두 줄을 실행합니다.
+
+```
+claude plugin marketplace update weknew-article-skill
+claude plugin update weknew-article@weknew-article-skill
+```
+
+업데이트한 뒤 세션을 새로 열어야 적용됩니다. 지금 버전은 Claude에게 「weknew-article 스킬 버전 알려 줘」라고 물으면 확인할 수 있습니다.
 
 **요구 사항**: Python 3.10 이상, ffmpeg(애니메이션과 숏폼), Google Chrome(카드뉴스와 화면 캡처). 그림 도구 [Claude Drawing](https://github.com/cloveric/claude-drawing-skill)(MIT, 약 7MB)과 Python 패키지 네 개는 처음 실행할 때 동의를 받고 설치합니다.
 
@@ -77,7 +95,7 @@ weknews/weknew-article-skill 스킬을 설치해 줘. 명령을 실행하기 전
 | 화풍 | 색연필 스케치(기본), 글에 어울리는 다른 화풍 두 가지, 맡기기 |
 | 방식 | 완성본(20분~1시간), 프로토타입(약 10분, 방향만 확인) |
 
-원고 없이 주제만 줘도 됩니다. 이때는 PubMed에서 근거 논문을 직접 찾아 읽고, 글로 쓸 만한 주제인지 먼저 판단합니다. 쓸 만하면 원고 초안을 보여 주고 확인을 받은 뒤 그림을 그립니다. 근거가 부족하면 쓰지 않고 이유를 알려 줍니다.
+원고 없이 주제만 줘도 됩니다. 이때는 PubMed에서 근거 논문을 직접 찾아 읽고, 글로 쓸 만한 주제인지 먼저 판단합니다. 쓸 만하면 원고 초안을 보여 주고 확인을 받은 뒤 그림을 그립니다. 근거가 부족하면 쓰지 않고 이유를 알려 줍니다. 참고 자료의 논문 번호, DOI, 웹 주소는 실제로 조회해서 확인한 것만 싣습니다.
 
 ```text
 /weknew-article 「술을 마신 날 밤에는 심박수가 얼마나 달라질까」 주제로 만들어 줘
@@ -128,6 +146,7 @@ weknews/weknew-article-skill 스킬을 설치해 줘. 명령을 실행하기 전
 | [FFmpeg](https://ffmpeg.org) | the FFmpeg developers | 기본은 LGPL 2.1 이상. 이 스킬에 필요한 x264 포함 빌드는 GPL | 영상 인코딩 |
 | [x264](https://www.videolan.org/developers/x264.html) | x264 project | GPL 2.0 이상 | H.264 인코더 (FFmpeg가 호출) |
 | [PubMed E-utilities](https://www.ncbi.nlm.nih.gov/books/NBK25501/) | 미국 국립의학도서관(NLM) NCBI | 오픈소스가 아닌 공개 API. [NCBI 정책](https://www.ncbi.nlm.nih.gov/home/about/policies/)을 따릅니다 | 논문 검색과 서지 확인 |
+| [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) | Crossref | 오픈소스가 아닌 공개 API | DOI의 서지 확인 |
 
 - Claude Drawing은 저장소에 포함하지 않습니다. 설치할 때 원본 저장소에서 고정된 커밋을 내려받습니다.
 - Pretendard는 원본 파일 그대로 세 가지 굵기를 포함하며, 라이선스 전문을 함께 둡니다.
