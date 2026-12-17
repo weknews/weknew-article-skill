@@ -57,6 +57,8 @@ weknews/weknew-article-skill 스킬을 설치해 줘. 명령을 실행하기 전
 
 설치한 뒤 세션을 새로 열어야 스킬이 나타납니다.
 
+**요구 사항**: Python 3.10 이상, ffmpeg(애니메이션과 숏폼), Google Chrome(카드뉴스와 화면 캡처). 그림 도구 [Claude Drawing](https://github.com/cloveric/claude-drawing-skill)(MIT, 약 7MB)과 Python 패키지 네 개는 처음 실행할 때 동의를 받고 설치합니다.
+
 ## 업데이트
 
 0.7.0부터는 스킬을 실행할 때마다 새 버전이 있는지 확인하고, 있으면 업데이트할지 묻습니다. 확인할 때는 이 저장소의 버전 파일을 읽기만 하며 아무것도 전송하지 않습니다.
@@ -77,7 +79,6 @@ claude plugin update weknew-article@weknew-article-skill
 
 업데이트한 뒤 세션을 새로 열어야 적용됩니다. 지금 버전은 Claude에게 「weknew-article 스킬 버전 알려 줘」라고 물으면 확인할 수 있습니다.
 
-**요구 사항**: Python 3.10 이상, ffmpeg(애니메이션과 숏폼), Google Chrome(카드뉴스와 화면 캡처). 그림 도구 [Claude Drawing](https://github.com/cloveric/claude-drawing-skill)(MIT, 약 7MB)과 Python 패키지 네 개는 처음 실행할 때 동의를 받고 설치합니다.
 
 ## 사용법
 
