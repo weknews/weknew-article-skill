@@ -1,0 +1,17 @@
+{
+  "name": "weknew-article-skill",
+  "owner": {
+    "name": "Weknew (위뉴)"
+  },
+  "metadata": {
+    "description": "위뉴 그림 글 제작 스킬 마켓플레이스"
+  },
+  "plugins": [
+    {
+      "name": "weknew-article",
+      "source": "./",
+      "description": "건강 글 원고를 코드로 그린 그림과 함께 아티클, 카드뉴스, 숏폼으로 만드는 스킬",
+      "version": "0.6.0"
+    }
+  ]
+}

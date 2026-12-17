@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>손 씻기, 30초면 달라집니다</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  :root { --ink: #010102; --ink2: #5d544e; --mute: #848487; --paper: #f6f0e9; --foam: #e4f3f2; --teal: #138f8a; --coral: #e2603d; --mustard: #d7a425; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #fff; color: var(--ink); }
+  body { font-family: 'Pretendard', -apple-system, 'Apple SD Gothic Neo', sans-serif; font-size: 15px; line-height: 20px; word-break: keep-all; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+  article { max-width: 430px; margin: 0 auto; padding: 30px 38px 14px; }
+  figure { line-height: 0; border-radius: 20px; overflow: hidden; background: var(--paper); }
+  figure video, figure img { width: 100%; height: auto; display: block; }
+  .still { display: none; }
+  @media (prefers-reduced-motion: reduce) { video { display: none !important; } .still { display: block; } }
+  .cap { margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--mute); text-align: right; }
+  h1 { font-size: 28px; font-weight: 600; line-height: 37px; letter-spacing: -.02em; padding: 70px 0 30px; } h1 b { font-weight: inherit; white-space: nowrap; }
+  h2 { font-size: 19px; font-weight: 600; line-height: 23px; margin: 0 0 30px; }
+  p + p { margin-top: 30px; }
+  section { margin-top: 70px; } section:first-of-type { margin-top: 12px; }
+  .wide { margin: 42px -16px 0; }
+  .wide + .cap { margin-right: -16px; }
+  .gap { margin-top: 42px; }
+
+  /* 물로만 / 비누로: 가운데 막대를 끌어 비교 */
+  .cmp { position: relative; margin: 42px -16px 0; border-radius: 20px; overflow: hidden; background: var(--paper); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .cmp img { display: block; width: 100%; height: auto; }
+  .cmp .top { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--x, 50%)) 0 0); }
+  .cmp .bar { position: absolute; top: 0; bottom: 0; left: var(--x, 50%); width: 3px; margin-left: -1.5px; background: var(--ink); pointer-events: none; }
+  .cmp .bar::after { content: ''; position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: #fff; border: 3px solid var(--ink); box-sizing: border-box;
+    }
+  .cmp .bar::before { content: '‹ ›'; position: absolute; top: 50%; left: 50%; z-index: 1; transform: translate(-50%, -54%); font-size: 20px; font-weight: 700; line-height: 1; white-space: nowrap; letter-spacing: 2px; color: var(--ink); }
+  .lab { position: absolute; top: 12px; padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; line-height: 16px; background: rgba(255,255,255,.88); pointer-events: none; }
+  .lab.l { left: 12px; color: #7a6248; } .lab.r { right: 12px; color: var(--teal); }
+  .cmp input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: ew-resize; margin: 0; }
+  .hint { margin-top: 8px; font-size: 12px; line-height: 16px; color: var(--mute); text-align: center; }
+
+  /* 여섯 군데 */
+  .six { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 30px -16px 0; counter-reset: s; }
+  .six li { position: relative; counter-increment: s; }
+  .six figure { border-radius: 16px; }
+  .six span:not(.tag) { display: block; margin-top: 8px; font-size: 15px; font-weight: 600; line-height: 20px; }
+  .six span:not(.tag)::before { content: counter(s); display: inline-block; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--teal); color: #fff; font-size: 12px; line-height: 20px; text-align: center; vertical-align: 1px; }
+  .six .miss figure { box-shadow: 0 0 0 3px var(--coral); }
+  .six .miss span:not(.tag)::before { background: var(--coral); }
+  .six .tag { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 99px; background: var(--coral); color: #fff; font-size: 11px; font-weight: 600; font-style: normal; line-height: 15px; }
+  .six + p { margin-top: 30px; }
+
+  /* 이럴 때는 꼭 */
+  .when { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 -16px; }
+  .when img { width: 100%; height: auto; display: block; border-radius: 16px; background: var(--paper); }
+  .when span { display: block; margin-top: 8px; font-size: 15px; font-weight: 600; line-height: 20px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 30px -16px 0; }
+  .pair figure { border-radius: 16px; }
+  .pair .cap { text-align: left; }
+
+  /* 30초 세기 */
+  .end { margin-top: 70px; font-size: 15px; line-height: 20px; font-weight: 700; }
+  .count { margin: 30px -16px 0; padding: 24px 20px 26px; border-radius: 20px; background: var(--foam); text-align: center; }
+  .ring { position: relative; width: 230px; height: 230px; margin: 0 auto; }
+  .ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 9; }
+  .ring .track { stroke: #fff; } .ring .fill { stroke: var(--teal); stroke-linecap: butt; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .ring img { position: absolute; left: 21px; top: 21px; width: 188px; height: 188px; border-radius: 50%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+  .ring img.on { opacity: 1; }
+  .now { min-height: 20px; margin-top: 14px; font-size: 15px; font-weight: 600; line-height: 20px; color: var(--teal); }
+  .count output { display: block; margin-top: 2px; font-size: 40px; font-weight: 700; line-height: 48px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .count button { display: block; width: 100%; min-height: 52px; margin-top: 16px; border: 0; border-radius: 999px; background: var(--teal); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .count button:focus-visible, .cmp input:focus-visible + .bar::after { outline: 3px solid var(--coral); outline-offset: 3px; }
+  .count .tip { margin-top: 10px; font-size: 12px; line-height: 16px; color: var(--ink2); }
+
+  .ref { margin-top: 70px; font-size: 10px; line-height: 14px; color: #656566; }
+  .src, .note { margin: 0 0 8px !important; font-size: 10px; line-height: 14px; color: #656566; }
+</style>
+</head>
+<body>
+<article>
+  <figure>
+    <video data-auto muted loop playsinline preload="metadata" poster="img/hero.webp" src="video/hero.mp4" aria-label="세면대 앞에 선 사람이 웃으며 두 손바닥을 맞대고 비빈다. 손에 비누 거품이 가득하고 거품 알이 떠오른다. 수도꼭지에서는 물이 흐른다"></video>
+    <img class="still" src="img/hero_still.webp" alt="세면대 앞에 선 사람이 웃으며 두 손바닥을 맞대고 비빈다. 손에 비누 거품이 가득하다">
+  </figure>
+  <p class="cap">세면대 앞에서 거품을 내며 손을 비비는 사람</p>
+  <h1>손 씻기, <b>30초면 달라집니다</b></h1>
+
+  <section>
+    <h2>물로만 헹구면 될까요?</h2>
+    <p>손은 하루 종일 문손잡이와 휴대폰,<br>그리고 얼굴 사이를 오갑니다.</p>
+    <figure class="wide"><img src="img/daily.webp" alt="세 개의 동그라미가 점선 화살표로 이어져 있다. 문손잡이를 잡은 손, 휴대폰을 쥔 손, 손을 볼에 댄 얼굴"></figure>
+    <p class="cap">문손잡이, 휴대폰, 얼굴을 오가는 손</p>
+    <p class="gap">그런데 물로 잠깐 헹구는 것만으로는<br>손에 묻은 것이 다 씻기지 않습니다.</p>
+    <p>비누로 거품을 내고<br>구석구석 문질러야 씻겨 나가거든요.</p>
+    <div class="cmp" id="cmp">
+      <img src="img/soap.webp" alt="비누로 문지른 두 손바닥. 깨끗하고 둘레에 반짝임이 있다">
+      <img class="top" src="img/water.webp" alt="물로만 헹군 두 손바닥. 손끝, 손가락 사이, 엄지, 손금에 묻은 것이 남아 있고 물방울이 맺혀 있다">
+      <input type="range" id="cmpr" min="0" max="100" value="50" aria-label="물로만 헹군 손과 비누로 문지른 손 비교">
+      <div class="bar"></div>
+      <span class="lab l">물로만 헹군 손</span><span class="lab r">비누로 문지른 손</span>
+    </div>
+    <p class="hint">가운데 막대를 좌우로 끌어 보세요</p>
+  </section>
+
+  <section>
+    <h2>30초, 여섯 군데</h2>
+    <p>질병관리청은 흐르는 물에 비누로<br>30초 이상 씻으라고 안내합니다.<br>문지를 곳은 여섯 군데입니다.</p>
+    <ul class="six">
+      <li><figure><video data-auto muted loop playsinline preload="metadata" poster="img/step1.webp" src="video/step1.mp4" aria-label="두 손바닥을 맞대고 위아래로 문지른다"></video><img class="still" src="img/step1_still.webp" alt="두 손바닥을 맞대고 문지른다"></figure><span>손바닥</span></li>
+      <li><figure><video data-auto muted loop playsinline preload="metadata" poster="img/step2.webp" src="video/step2.mp4" aria-label="한 손바닥으로 다른 손의 손등을 덮고 문지른다"></video><img class="still" src="img/step2_still.webp" alt="한 손바닥으로 다른 손의 손등을 덮고 문지른다"></figure><span>손등</span></li>
+      <li><figure><video data-auto muted loop playsinline preload="metadata" poster="img/step3.webp" src="video/step3.mp4" aria-label="한 손의 손가락을 다른 손의 손가락 사이에 끼워 문지른다"></video><img class="still" src="img/step3_still.webp" alt="한 손의 손가락을 다른 손의 손가락 사이에 끼워 문지른다"></figure><span>손가락 사이</span></li>
+      <li><figure><video data-auto muted loop playsinline preload="metadata" poster="img/step4.webp" src="video/step4.mp4" aria-label="두 손의 손가락을 갈고리처럼 마주 걸고 좌우로 문지른다"></video><img class="still" src="img/step4_still.webp" alt="두 손의 손가락을 갈고리처럼 마주 걸고 문지른다"></figure><span>두 손 모아 손가락 끝</span></li>
+      <li class="miss"><figure><video data-auto muted loop playsinline preload="metadata" poster="img/step5.webp" src="video/step5.mp4" aria-label="한 손으로 다른 손의 엄지를 감싸 쥐고 돌리며 문지른다"></video><img class="still" src="img/step5_still.webp" alt="한 손으로 다른 손의 엄지를 감싸 쥐고 문지른다"></figure><span class="tag">빠뜨리기 쉬워요</span><span>엄지손가락</span></li>
+      <li class="miss"><figure><video data-auto muted loop playsinline preload="metadata" poster="img/step6.webp" src="video/step6.mp4" aria-label="손가락을 굽혀 손끝을 다른 손바닥에 대고 돌리며 문지른다"></video><img class="still" src="img/step6_still.webp" alt="손가락을 굽혀 손끝을 다른 손바닥에 대고 문지른다"></figure><span class="tag">빠뜨리기 쉬워요</span><span>손톱 밑</span></li>
+    </ul>
+    <p>엄지와 손톱 밑은 빠뜨리기 쉬우니<br>따로 챙겨 문질러 주세요.</p>
+  </section>
+
+  <section>
+    <h2>이럴 때는 꼭 씻어요</h2>
+    <ul class="when">
+      <li><img src="img/when1.webp" alt="현관문을 열고 들어오며 손을 흔드는 사람. 어깨에 장바구니를 멨다"><span>밖에서 돌아왔을 때</span></li>
+      <li><img src="img/when2.webp" alt="타일 벽 걸이에 걸린 두루마리 휴지"><span>화장실을 다녀온 뒤</span></li>
+      <li><img src="img/when3.webp" alt="밥 한 공기와 숟가락, 젓가락, 반찬 한 접시"><span>음식을 먹거나 만들기 전</span></li>
+      <li><img src="img/when4.webp" alt="눈을 질끈 감고 손에 쥔 휴지에 재채기하는 사람. 옆에 휴지 상자"><span>기침이나 재채기를 한 뒤</span></li>
+    </ul>
+    <p class="gap">씻은 뒤에는 물기를 잘 닦아 주세요.<br>물과 비누가 없을 때는<br>손 소독제를 대신 쓸 수 있습니다.</p>
+    <div class="pair">
+      <div><figure><img src="img/dry.webp" alt="두 손을 줄무늬 수건으로 감싸 쥐고 좌우로 비벼 물기를 닦는다. 물방울이 튄다"></figure><p class="cap">물기 닦기</p></div>
+      <div><figure><img src="img/sanitizer.webp" alt="위로 펼친 손바닥 한가운데로 바로 위 펌프 통에서 손 소독제 한 방울이 떨어진다"></figure><p class="cap">손 소독제</p></div>
+    </div>
+  </section>
+
+  <p class="end">30초는 생각보다 깁니다.<br>오늘 한 번, 끝까지 세어 보세요.</p>
+  <div class="count" id="count">
+    <div class="ring" aria-hidden="true">
+      <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="94"/><circle class="fill" id="fill" cx="100" cy="100" r="94" pathLength="1"/></svg>
+      <img class="on" src="img/hero_still.webp" alt="">
+      <img src="img/step1_still.webp" alt=""><img src="img/step2_still.webp" alt=""><img src="img/step3_still.webp" alt="">
+      <img src="img/step4_still.webp" alt=""><img src="img/step5_still.webp" alt=""><img src="img/step6_still.webp" alt="">
+      <img src="img/done.webp" alt="">
+    </div>
+    <p class="now" id="now" aria-live="polite"></p>
+    <output id="sec">30초</output>
+    <button type="button" id="go">30초 세기</button>
+    <p class="tip">누르면 30초를 함께 셉니다</p>
+  </div>
+
+  <div class="ref">Reference</div>
+  <p class="src">질병관리청. 올바른 손씻기 6단계.</p>
+  <p class="note">* 본 콘텐츠는 일반적인 건강 및 웰니스 정보 제공을 목적으로 합니다. 의학적 조언·진단·치료·처방을 대신하지 않으며, 개인 건강 상태에 따라 전문 의료인과 상담하시기 바랍니다.</p>
+  <p class="note">* 사용자의 이해를 돕기 위해 본 콘텐츠의 일부(이미지 등)는 인공지능(AI) 기술을 활용하여 생성되었습니다.</p>
+</article>
+<script>
+(function () {
+  var calm = matchMedia('(prefers-reduced-motion: reduce)').matches, $ = function (i) { return document.getElementById(i); };
+  // 화면에 들어온 영상만 돌린다
+  var vids = [].slice.call(document.querySelectorAll('video[data-auto]'));
+  if (!calm && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { e.isIntersecting ? e.target.play().catch(function () {}) : e.target.pause(); }); }, { threshold: .25 });
+    vids.forEach(function (v) { io.observe(v); });
+  }
+  // 물로만 / 비누로 비교 막대
+  var cmp = $('cmp'), r = $('cmpr');
+  r.addEventListener('input', function () { cmp.style.setProperty('--x', r.value + '%'); });
+  // 30초 세기: 1초마다 숫자를 올리고, 여섯 군데 그림을 차례로 보여 준다
+  var names = ['손바닥', '손등', '손가락 사이', '두 손 모아 손가락 끝', '엄지손가락', '손톱 밑'];
+  var imgs = [].slice.call(document.querySelectorAll('.ring img')), fill = $('fill'), sec = $('sec'), now = $('now'), go = $('go'), timer = null, t0 = 0;
+  function show(k) { imgs.forEach(function (im, i) { im.classList.toggle('on', i === k); }); }
+  function tick() {
+    var t = Math.min(30, (Date.now() - t0) / 1000), n = Math.floor(t), k = Math.min(5, Math.floor(t / 5));
+    fill.style.strokeDashoffset = 1 - t / 30;
+    sec.textContent = n + '초';
+    if (now.textContent !== names[k] && t < 30) { now.textContent = names[k]; show(k + 1); }
+    if (t >= 30) { clearInterval(timer); timer = null; sec.textContent = '30초'; now.textContent = '다 셌어요'; show(7); go.textContent = '다시 세기'; }
+  }
+  go.addEventListener('click', function () {
+    if (timer) return;
+    t0 = Date.now(); go.textContent = '30초 세기'; now.textContent = ''; tick(); timer = setInterval(tick, 100);
+  });
+})();
+</script>
+</body>
+</html>

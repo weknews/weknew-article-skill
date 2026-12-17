@@ -1,0 +1,9 @@
+{
+  "name": "weknew-article",
+  "version": "0.6.0",
+  "description": "건강 글 원고를 받아 그림과 움직임을 코드로 직접 그리고 아티클, 카드뉴스, 숏폼으로 만든다. 원문은 바꾸지 않고 '의학 검수 전' 표시가 붙는다. 비상업적 이용만 허락한다(LICENSE, LICENSE-ASSETS.md).",
+  "author": {
+    "name": "Weknew (위뉴)"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0"
+}
