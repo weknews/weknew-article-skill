@@ -47,7 +47,7 @@ bad = re.search(r'<[^>]+(?:src|href|poster)="(?!data:|#)[^"]*"', s); assert not 
 rv = sys.argv[sys.argv.index('--reviewed') + 1] if '--reviewed' in sys.argv else None
 bar = f'<!-- 의학 검수: {html.escape(rv)} -->' if rv else '<div style="max-width:430px;margin:0 auto;padding:8px 14px;background:#fff4e5;color:#a8480a;font:600 13px/1.4 Pretendard,sans-serif;text-align:center">의학 검수 전 · 내부 확인용</div>'
 s = s.replace('<article>', bar + '\n<article>', 1)
-logo = (pathlib.Path(FONTS).parent / 'logo.svg').read_text().replace('<svg ', '<svg style="display:block;width:84px;margin:34px 0 6px" ', 1)      # 위뉴 로고: 글 맨 끝
+logo = (pathlib.Path(FONTS).parent / 'logo.svg').read_text().replace('<svg ', '<svg style="display:block;width:84px;margin:34px 0 6px auto" ', 1)      # 위뉴 로고: 글 맨 끝, 오른쪽 정렬
 s = s.replace('</article>', logo + '</article>', 1)
 # 3-1. 문구 고치기: 검수 전 화면에서만. 글을 눌러 고치고 「바뀐 곳 복사」를 눌러 Claude에게 붙여 넣는다. 파일 자체는 바뀌지 않는다(원문은 source.md 하나).
 EDIT = r"""<div id="wn-edit" style="max-width:430px;margin:0 auto;padding:6px 14px 10px;background:#fff4e5;text-align:center;font:600 13px/1.4 Pretendard,sans-serif">

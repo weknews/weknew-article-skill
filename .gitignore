@@ -5,3 +5,5 @@ __pycache__/
 out/
 drafts/
 *.mp4
+# 이 컴퓨터 전용 Claude Code 설정
+.claude/settings.local.json
