@@ -12,7 +12,7 @@ from paths import FONTS
 H = pathlib.Path(__file__).resolve().parent.parent; OUT = H / 'out' / '카드뉴스'; TMP = pathlib.Path(tempfile.mkdtemp())
 W, HT = 1080, 1350                                    # 다 그린 크기. 그림 캔버스는 두 배
 NOTE, AI = [l for l in (H / 'extra.txt').read_text().split('\n') if l.startswith('* ')]
-SOURCE = '※ 출처: 질병관리청. 올바른 손씻기 6단계.'
+SOURCE = '※ 출처<br>질병관리청. 올바른 손씻기 6단계.'
 LOGO = (pathlib.Path(FONTS).parent / 'logo.svg').read_text()
 CSS = '''<style>
 body{color:#010102;position:relative}

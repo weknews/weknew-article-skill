@@ -1,5 +1,6 @@
 """article.html을 파일 하나로 묶는다.  python3 bundle.py [--reviewed "이름, 날짜"]
 1. 원문 대조: source.md의 줄이 순서대로 그대로 있어야 하고, 더한 줄은 extra.txt에 적힌 것뿐이어야 한다. 다르면 멈춘다.
+   출처 확인: 화면의 출처 줄마다 <!-- 출처 N: 전체 출처 --> 주석이 있어야 한다. 모자라거나 「출처 확인 필요」가 남으면 띠에 건수를 보이고, --reviewed는 멈춘다.
 2. 글꼴, 그림, 영상을 파일 안에 넣는다. 밖을 가리키는 주소가 남으면 멈춘다.
 3. 검수 전이면 카드 위에 "의학 검수 전" 띠를 붙인다. --reviewed를 주면 띠를 떼고 파일 안에 기록만 남긴다.
 4. 크롬이 있으면 폭 600으로 찍어(카드는 가운데 430) out/page-1.png … 를 남긴다. 직접 열어 본다."""
@@ -10,9 +11,11 @@ H = pathlib.Path(__file__).resolve().parent; OUTD = H / 'out'; OUTD.mkdir(exist_
 MIME = {'.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.woff2': 'font/woff2'}
 uri = lambda p: f'data:{MIME[p.suffix]};base64,' + base64.b64encode(p.read_bytes()).decode()
 s = (H / 'article.html').read_text()
+rv = sys.argv[sys.argv.index('--reviewed') + 1] if '--reviewed' in sys.argv else None
 
 # 1. 원문 대조
 body = re.sub(r'<(script|style|svg).*?</\1>', '', s[s.index('<article>'):s.index('</article>')], flags=re.S)
+body = re.sub(r'<!--.*?-->', '', body, flags=re.S)      # 주석 안의 「>」(예: HbA1c >7%)가 글로 읽히지 않게
 got = [html.unescape(re.sub('<[^>]+>', '', x)).strip() for x in re.sub(r'<br>|</(?:p|h1|h2|h3|li|output|span|div|button|figcaption|a|section|td|th)>', '\n', body).split('\n')]
 got = [x for x in got if x]; src = lambda x: x.replace('※ 출처: ', '')
 want = [src(re.sub(r'^(#+|-) ', '', l).strip()) for l in (H / 'source.md').read_text().split('\n') if l.strip()]
@@ -23,8 +26,16 @@ if rest != want:
         if a != b: sys.exit(f'원문 대조 실패.\n  화면: {a!r}\n  원문: {b!r}\n원문을 바꾸지 않았는지, 더한 글을 extra.txt에 적었는지 본다.')
 print('원문 대조: 같음', len(want), '줄, 더한 글', len([x for x in got if x in extra]), '줄')
 
+# 1-1. 출처 확인: 건수를 세어 빠진 것과 확인하지 못한 것을 드러낸다
+ref = re.search(r'^※ 출처:?[ \t]*(.*(?:\n.*\S.*)*)', (H / 'source.md').read_text(), re.M)
+shown = [l for l in ref[1].split('\n') if l.strip()] if ref else []
+notes = [' '.join(x.split()) for x in re.findall(r'<!--\s*출처\s*\d+\s*:(.*?)-->', s, re.S)]
+todo = [x for x in notes if '확인 필요' in x or not x] + ['HTML 주석에 전체 출처가 없다'] * max(0, len(shown) - len(notes))
+print(f'출처: 화면 {len(shown)}줄, 주석 {len(notes)}개, 확인 안 됨 {len(todo)}건' + ''.join('\n  - ' + x for x in todo))
+if rv and todo: sys.exit('확인 안 된 출처가 있어 검수 표시를 떼지 않는다. 사람이 확인한 내용으로 주석을 채운 뒤 다시 돌린다.')
+
 # 2. 한 파일로
-chars = ''.join(sorted(set(''.join(got) + '오전낮후시분0123456789 :%의학검수내부확인용·'))); css = ''; tmp = pathlib.Path(tempfile.mkdtemp())
+chars = ''.join(sorted(set(''.join(got) + '오전낮후시분0123456789 :%의학검수내부확인용안된출처건·'))); css = ''; tmp = pathlib.Path(tempfile.mkdtemp())
 for w, n in ((400, 'Regular'), (600, 'SemiBold'), (700, 'Bold')):
     f = pathlib.Path(FONTS) / f'Pretendard-{n}.woff2'
     try:
@@ -44,10 +55,9 @@ s = re.sub(r'(src|poster)="((?:img|video)/[^"]+)"', lambda m: f'{m[1]}="{uri(H /
 bad = re.search(r'<[^>]+(?:src|href|poster)="(?!data:|#)[^"]*"', s); assert not bad, '파일 밖을 가리키는 주소가 남았다: ' + bad[0][:120]
 
 # 3. 검수 표시
-rv = sys.argv[sys.argv.index('--reviewed') + 1] if '--reviewed' in sys.argv else None
-bar = f'<!-- 의학 검수: {html.escape(rv)} -->' if rv else '<div style="max-width:430px;margin:0 auto;padding:8px 14px;background:#fff4e5;color:#a8480a;font:600 13px/1.4 Pretendard,sans-serif;text-align:center">의학 검수 전 · 내부 확인용</div>'
+bar = f'<!-- 의학 검수: {html.escape(rv)} -->' if rv else '<div style="max-width:430px;margin:0 auto;padding:8px 14px;background:#fff4e5;color:#a8480a;font:600 13px/1.4 Pretendard,sans-serif;text-align:center">의학 검수 전 · 내부 확인용' + (f' · 확인 안 된 출처 {len(todo)}건' if todo else '') + '</div>'
 s = s.replace('<article>', bar + '\n<article>', 1)
-logo = (pathlib.Path(FONTS).parent / 'logo.svg').read_text().replace('<svg ', '<svg style="display:block;width:84px;margin:34px 0 6px" ', 1)      # 위뉴 로고: 글 맨 끝
+logo = (pathlib.Path(FONTS).parent / 'logo.svg').read_text().replace('<svg ', '<svg style="display:block;width:84px;margin:34px 0 6px auto" ', 1)      # 위뉴 로고: 글 맨 끝, 오른쪽 정렬
 s = s.replace('</article>', logo + '</article>', 1)
 # 3-1. 문구 고치기: 검수 전 화면에서만. 글을 눌러 고치고 「바뀐 곳 복사」를 눌러 Claude에게 붙여 넣는다. 파일 자체는 바뀌지 않는다(원문은 source.md 하나).
 EDIT = r"""<div id="wn-edit" style="max-width:430px;margin:0 auto;padding:6px 14px 10px;background:#fff4e5;text-align:center;font:600 13px/1.4 Pretendard,sans-serif">
