@@ -9,7 +9,7 @@
 
 프레임함수(i, data)는 높이×너비×3의 uint8 배열을 돌려준다. 준비함수()는 한 번만 그려 둘 것(부위 레이어 따위)을 돌려주고 그것이 data로 온다.
 둘 다 draw.py의 맨 바깥에 def로 쓴다(여러 프로세스가 나눠 그린다). ffmpeg가 없으면 render는 멈춘 그림만 만든다."""
-import multiprocessing as mp, os, shutil, subprocess
+import contextlib, multiprocessing as mp, os, shutil, socket, subprocess, time
 import numpy as np
 from PIL import Image
 H = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +21,19 @@ def _job(a): return a[0](a[1], _D['d'])
 def _frames(fn, idx, setup):
     with mp.Pool(min(8, os.cpu_count() or 2, len(idx)), initializer=_init, initargs=(setup,)) as po: return po.map(_job, [(fn, i) for i in idx], chunksize=2)
 def _dir(n): d = os.path.join(H, n); os.makedirs(d, exist_ok=True); return d
+
+
+@contextlib.contextmanager
+def _turn():
+    """영상은 이 컴퓨터에서 한 번에 하나씩 뽑는다. 여러 편을 같이 만들 때 서로 느려지지 않게 한다. 포트를 잡아 두는 방식이라 중간에 죽어도 저절로 풀린다(밖으로 접속하지 않는다)."""
+    s = socket.socket(); told = False
+    while True:
+        try: s.bind(('127.0.0.1', 47653)); break
+        except OSError:
+            if not told: print('다른 영상을 뽑는 중이라 차례를 기다린다', flush=True); told = True
+            time.sleep(1)
+    try: yield
+    finally: s.close()
 
 
 def drafts(name, fn, idx, setup=None):
@@ -36,7 +49,7 @@ def render(name, fn, n, setup=None, fps=30, crf=17, still=0):
     if not shutil.which('ffmpeg'):
         save(name + '_still', _frames(fn, [still or 0], setup)[0]); print(name, 'ffmpeg 없음: 멈춘 그림만'); return
     e = first = prev = None; step = 0.0; g = lambda x: x.astype(np.float32).mean(2)
-    with mp.Pool(min(8, os.cpu_count() or 2, n), initializer=_init, initargs=(setup,)) as po:
+    with _turn(), mp.Pool(min(8, os.cpu_count() or 2, n), initializer=_init, initargs=(setup,)) as po:
         for i, x in enumerate(po.imap(_job, [(fn, i) for i in range(n)], chunksize=2)):      # 한 장씩 ffmpeg로 흘려보낸다(긴 영상도 메모리에 쌓지 않는다)
             if e is None:
                 h, w = x.shape[:2]; assert h % 2 == 0 and w % 2 == 0, '가로세로는 짝수'; first = x; still is None or save(name, x, 86)
