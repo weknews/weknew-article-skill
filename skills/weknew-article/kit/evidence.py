@@ -1,6 +1,7 @@
 """문장과 근거를 코드로 대조한다. 뜻이 맞는지는 보지 않는다(그것은 근거 확인 에이전트와 사람이 본다).
   python3 evidence.py                       evidence.json을 source.md, 저장한 출처(sources/)와 대조한다
   python3 evidence.py confirm [--except 3,7]  근거 확인을 마친 줄을 기록한다. 그 뒤에는 글이나 근거가 바뀐 줄만 다시 「확인할 줄」로 나온다
+  python3 evidence.py page 5                  브라우저로 읽은 출처 5의 구절이 실제 쪽에 있는지 볼 코드를 낸다. 그 쪽에서 실행한다
 evidence.json (줄 순서는 source.md와 같게):
   [{"line": "원고의 한 줄 그대로", "src": [1], "quote": ["저장한 출처에서 그대로 옮긴 구절"], "calc": "100 - 3.0 = 97"},
    {"line": "안내하는 말", "none": "주장 없음"}]
@@ -50,12 +51,22 @@ def check(md, rows, src):
 key = lambda r, src: hashlib.sha256(json.dumps([r, [src.get(str(i), ('',))[0] for i in r.get('src') or []]], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:16]
 
 
+def page_js(quotes):
+    """flat과 같은 기준으로 쪽의 글과 견주는 자바스크립트. 본문은 내보내지 않고 맞음, 틀림만 낸다."""
+    return ("const f=t=>t.normalize('NFKC').replace(/\\s+/g,'').toLowerCase().replace(/[‘’]/g,\"'\").replace(/[“”]/g,'\"').replace(/[–—−]/g,'-');"
+            f"const p=f(document.body.textContent);{json.dumps(quotes, ensure_ascii=False)}.map((q,i)=>(i+1)+(p.includes(f(q))?' 맞음':' 틀림: '+q.slice(0,60))).join('\\n')")
+
+
 def main():
     S = H / 'sources'; idx = json.loads((S / 'index.json').read_text(encoding='utf-8')) if (S / 'index.json').exists() else {}
     src = {p.stem: (t := p.read_text(encoding='utf-8'), idx.get(p.stem, {}).get('sha') != hashlib.sha256(t.encode()).hexdigest()) for p in S.glob('*.txt')}
     md = (H / 'source.md').read_text(encoding='utf-8'); rows = json.loads((H / 'evidence.json').read_text(encoding='utf-8')); done = H / 'evidence_ok.json'
+    if sys.argv[1:2] == ['page']:
+        n = sys.argv[2]; print(page_js(list(dict.fromkeys(q for r in rows if n in map(str, r.get('src') or []) for q in ([r['quote']] if isinstance(r.get('quote'), str) else r.get('quote') or []) if flat(q) in flat(src[n][0]))))); return
     bad, human = check(md, rows, src); used = {str(i) for r in rows for i in r.get('src') or []}
     print(f'근거표: {len(rows)}줄, 쓴 출처 {len(used)}개' + ('' if 3 <= len(used) <= 7 else ' (3~7개가 알맞다)'))
+    web = sorted(i for i in used if idx.get(i, {}).get('연 방법') == '브라우저')
+    if web: print(f"브라우저로 읽은 출처: {', '.join(web)} (구절이 실제 쪽에 있는지 evidence.py page <번호>로 본다)")
     if human: print('사람이 볼 것:\n  ' + '\n  '.join(human))
     if bad: sys.exit('고칠 것:\n  ' + '\n  '.join(bad))
     ok = json.loads(done.read_text(encoding='utf-8')) if done.exists() else []

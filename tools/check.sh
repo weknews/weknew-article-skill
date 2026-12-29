@@ -28,6 +28,9 @@ for i, k in ((0, {'quote': ['3.0% (23/780)']}), (0, {'quote': ['3.0%']}), (0, {'
 assert check(MD, R[:2], SRC)[0] and swap(1, none='x')[1] and swap(0, src=[1, 2])[1] and swap(0, human='못 열었다')[1]
 print('evidence.py: 근거 대조 됨')
 E
+K=$(mktemp -d); { echo '<meta property="cdc:last_updated" content="May 2, 2025"><meta property="cdc:last_reviewed" content="April 17, 2026">'; printf 'A long enough paragraph copied from the page. %.0s' 1 2 3 4; } > "$K/a.txt"
+printf 'A long enough paragraph copied from the page. %.0s' 1 2 3 4 > "$K/b.txt"
+python3 "$S/refs.py" keep "$K" 1 https://example.org --browser "$K/a.txt" | grep -q '2026 (검토일)' && python3 "$S/refs.py" keep "$K" 2 https://example.org --browser "$K/b.txt" | grep -q '출처 확인 필요' && echo 'refs.py: 브라우저로 읽은 글 저장 됨'
 if grep -rIlE '/Users/|/private/tmp|[A-Za-z0-9._-]+@[a-z0-9-]+\.(com|io|kr)' "$R" --exclude-dir=.git --exclude=OFL.txt --exclude=check.sh | grep -v 'noreply'; then echo '개인 경로나 전자우편이 들어 있다'; exit 1; fi
 [ "$1" = quick ] && { echo 'quick 확인 끝'; exit 0; }
 T=$(mktemp -d)/work; python3 "$S/setup.py" init "$T" >/dev/null; cd "$T"; export PYTHONPATH=.

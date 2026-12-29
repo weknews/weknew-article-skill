@@ -4,6 +4,7 @@
   python3 refs.py fulltext 12345678 [낱말]                 공개된 본문(PMC)이 있으면 가져온다. 낱말을 주면 그 낱말이 든 문단만 낸다. 초록에 숫자가 없을 때 쓴다
   python3 refs.py link <주소 또는 DOI> [...]                 기관 자료의 주소가 열리는지 보고 그 쪽의 제목, 쪽에 적힌 날짜, 출처에 쓸 연도를 낸다. DOI는 Crossref에서 서지 항목을 낸다. 못 연 것은 사람이 확인해야 한다
   python3 refs.py keep <작업 폴더> <번호> <주소 또는 PMID>     출처의 글을 작업 폴더의 sources/번호.txt에 저장한다. evidence.py가 이 글과 대조한다
+                                                           막힌 쪽을 브라우저로 읽었으면 끝에 --browser <글 파일>을 붙인다(browser.md)
   python3 refs.py cite 12345678 [...]                      확인된 서지 항목(저자, 제목, 학술지, 연도, 권호, 쪽, DOI)을 낸다. 없는 번호면 멈춘다
 cite와 link는 항목만 나열한다. 출처를 어떤 모양으로 적을지는 citation.md가 정한다.
 검색어는 영어로 쓴다. 핵심 구절은 따옴표로 묶고, 제목에 있어야 하는 말은 [ti]를 붙이면 잡음이 크게 준다(예: '"resting heart rate"[ti] AND exercise').
@@ -48,7 +49,7 @@ DATE = rf'(\d{{4}}\s?[-./년]\s?\d{{1,2}}(?:\s?[-./월]\s?\d{{1,2}})?(?:\s?[월�
 REVIEW = r'(?:last reviewed|medically reviewed|reviewed on|(?<!next )review date|(?:최종\s*)?검토\s*(?:일자?|(?=[:：]\s*\d)))'
 EDITED = r'(?:last updated|last modified|updated on|최종\s*수정(?:일자?)?|수정\s*일자?|업데이트|갱신일)'
 POSTED = r'(?:게시일|등록일)'
-META = {'lastreviewed': '검토', 'datemodified': '수정', 'article:modified_time': '수정', 'og:updated_time': '수정', 'dcterms.modified': '수정', 'dc.date.modified': '수정', 'last-modified': '수정', 'datepublished': '게시', 'article:published_time': '게시'}
+META = {'lastreviewed': '검토', 'cdc:last_reviewed': '검토', 'cdc:last_updated': '수정', 'datemodified': '수정', 'article:modified_time': '수정', 'og:updated_time': '수정', 'dcterms.modified': '수정', 'dc.date.modified': '수정', 'last-modified': '수정', 'datepublished': '게시', 'article:published_time': '게시'}
 
 
 def dates(body):
@@ -110,7 +111,7 @@ if __name__ == '__main__':
                     body, end, _ = page(u)
                     t = re.search(r'<title[^>]*>(.*?)</title>', body, re.S | re.I)
                     print(f"열림  {u}\n    쪽 제목: {re.sub(r'\s+', ' ', t[1]).strip() if t else '(제목 없음. PDF 같은 파일일 수 있다)'}" + (f'\n    옮겨 간 주소: {end}' if urllib.parse.unquote(end).rstrip('/') != urllib.parse.unquote(u).rstrip('/') else '') + f"\n    쪽에 적힌 날짜: {' | '.join(k + ' ' + v for k, v in dates(body)[:8]) or '없음'}\n    출처에 쓸 연도: {cite_year(dates(body))}")
-            except Exception as e: bad += 1; print(f'못 열었다  {u}\n    {e}\n    주소가 틀렸거나 자동 접속을 막는 곳이다. 사람이 브라우저로 열어 확인하기 전에는 확인된 출처로 적지 않는다.')
+            except Exception as e: bad += 1; print(f'못 열었다  {u}\n    {e}\n    주소가 틀렸거나 자동 접속을 막는 곳이다. browser.md대로 브라우저로 열거나 사람이 열어 확인하기 전에는 확인된 출처로 적지 않는다.')
         sys.exit(1 if bad else 0)
     elif c == 'keep':
         d, n, u = pathlib.Path(a[0]) / 'sources', a[1], a[2]; d.mkdir(parents=True, exist_ok=True); info = {'주소': u}
@@ -118,9 +119,12 @@ if __name__ == '__main__':
             x = summary([u])[0]; art = ET.fromstring(get('efetch.fcgi', db='pubmed', id=u, retmode='xml'))
             t = x['title'] + '\n' + '\n'.join(''.join(s.itertext()) for s in art.iter('AbstractText')); info = {'주소': f'https://pubmed.ncbi.nlm.nih.gov/{u}/', '제목': x['title'], '출처에 쓸 연도': x['year']}
             if '\n' not in t.strip(): sys.exit('초록이 없다. 이 논문으로는 확인할 수 없다.')
+        elif '--browser' in sys.argv:
+            body = pathlib.Path(a[3]).read_text(encoding='utf-8'); t = plain(body); info.update({'연 방법': '브라우저', '출처에 쓸 연도': cite_year(dates(body)) if dates(body) else '출처 확인 필요(날짜를 찾지 못했다. 쪽에서 직접 본다)'})
+            if len(t) < 100: sys.exit(f'글이 너무 짧다({len(t)}자). 쓸 구절이 든 절을 통째로 옮긴다.')
         else:
             try: body, _, kind = page(u)
-            except Exception as e: sys.exit(f'못 열었다  {u}\n    {e}\n    자동 접속을 막는 곳이면 우회하지 않는다. 다른 출처를 찾거나 evidence.json의 human에 적어 사람에게 넘긴다.')
+            except Exception as e: sys.exit(f'못 열었다  {u}\n    {e}\n    자동 접속을 막는 곳이면 browser.md대로 브라우저로 읽는다. 그것도 안 되면 다른 출처를 찾거나 evidence.json의 human에 적어 사람에게 넘긴다.')
             t = plain(body); info['출처에 쓸 연도'] = cite_year(dates(body))
             if 'html' not in kind or len(t) < 300: sys.exit(f'글을 읽지 못했다({kind}, {len(t)}자). PDF거나 화면에서 만들어지는 쪽이다. 다른 주소를 찾거나 사람에게 넘긴다.')
         (d / f'{n}.txt').write_text(t, encoding='utf-8'); f = d / 'index.json'; idx = json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
